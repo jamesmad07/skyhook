@@ -1,0 +1,178 @@
+'use strict';
+/* SKYHOOK QA harness — drives the REAL game.js in Node with a stub DOM.
+   Usage: node tools/qa.js [playtest|soak|all]
+   Playtest: bot strategies x seeds. Soak: long attract, repeated runs,
+   idle/ESC reset, corrupted leaderboard, save flow. No deps. */
+const fs = require('fs'), vm = require('vm'), path = require('path');
+const SRC = fs.readFileSync(path.join(__dirname, '..', 'game.js'), 'utf8');
+
+function loadGame(seed, storage) {
+  let clock = 1000000;
+  const els = {};
+  const ctxStub = new Proxy({}, { get: (t, k) => {
+    if (k === 'createLinearGradient' || k === 'createRadialGradient')
+      return () => ({ addColorStop() {} });
+    if (typeof k === 'string') return t[k] !== undefined ? t[k] : () => {};
+    return undefined;
+  }, set: (t, k, v) => { t[k] = v; return true; } });
+  function el(id) {
+    if (!els[id]) els[id] = { id, textContent: '', innerHTML: '', value: '', style: {},
+      classList: { _s: new Set(), add(c) { this._s.add(c); }, remove(c) { this._s.delete(c); },
+        contains(c) { return this._s.has(c); } },
+      addEventListener() {}, getContext: () => ctxStub, blur() {}, focus() {} };
+    return els[id];
+  }
+  const store = storage || {};
+  const sandbox = {
+    console, URLSearchParams, Math, JSON, performance: { now: () => clock },
+    location: { search: seed ? '?seed=' + seed : '' },
+    document: { getElementById: el, addEventListener() {}, hidden: false },
+    matchMedia: () => ({ matches: false }),
+    localStorage: { getItem: k => (k in store ? store[k] : null),
+      setItem: (k, v) => { store[k] = String(v); } },
+    addEventListener() {}, requestAnimationFrame() {},
+    setTimeout: () => 0,
+  };
+  sandbox.window = sandbox; sandbox.globalThis = sandbox;
+  vm.createContext(sandbox);
+  vm.runInContext(SRC + '\n;globalThis.__={S,step,draw,press,release,reset,toMenu,finish,' +
+    'world:()=>world,loadBoard,renderBoards};', sandbox);
+  return { g: sandbox.__, els, store, advance: ms => { clock += ms; } };
+}
+
+/* deterministic bot RNG */
+const botRnd = s => () => { s = (s * 1103515245 + 12345) & 0x7fffffff; return s / 0x7fffffff; };
+
+function runBot(seed, strategy) {
+  const { g } = loadGame(seed);
+  const S = g.S, rnd = botRnd(seed * 7919 + strategy.length);
+  g.reset();
+  const dt = 1 / 60;
+  let phase = 0, decideT = 0, maxVx = 0, nan = false;
+  const skill = { novice: { react: .3, skip: .25, pressVy: 140, relVy: -120, maxHold: 1.3 },
+                  mid:    { react: .18, skip: .12, pressVy: 60,  relVy: -170, maxHold: 1.0 },
+                  expert: { react: .05, skip: 0,   pressVy: 20,  relVy: -260, maxHold: .95 } }[strategy];
+  for (let i = 0; i < 76 * 60 && S.mode === 'play'; i++) {
+    const t = i * dt;
+    if (strategy === 'none') { /* never touch */ }
+    else if (strategy === 'hold') { if (i === 0) g.press(); }
+    else if (strategy.startsWith('tapspam')) { // exploit probe: rapid grapple/release
+      const cyc = parseFloat(strategy.slice(7)) || .12;
+      phase += dt; if (phase >= cyc) { phase = 0; S.holding ? g.release() : g.press(); } }
+    else if (strategy.startsWith('rhythm')) { // rhythm<hold>/<gap>
+      const [h, gap] = strategy.slice(6).split('/').map(Number);
+      phase += dt;
+      if (!S.holding && phase >= gap) { phase = 0; g.press(); }
+      else if (S.holding && phase >= h) { phase = 0; g.release(); } }
+    else if (skill) {
+      decideT -= dt;
+      if (decideT <= 0) { decideT = skill.react;
+        if (rnd() >= skill.skip) {
+          if (S.hook && (S.vy < skill.relVy || S.hookT > skill.maxHold ||
+              S.x > S.hook.x + 90)) g.release();
+          else if (!S.hook && !S.holding && S.vy > skill.pressVy) g.press();
+        } }
+      if (S.holding && !S.hook) g.release(); // whiffed grapple: let go, retry
+    }
+    g.step(dt);
+    if (S.vx > maxVx) maxVx = S.vx;
+    if (!isFinite(S.x + S.y + S.score + S.vx + S.vy)) { nan = true; break; }
+  }
+  return { score: Math.floor(S.score), rings: S.rings, stars: S.stars,
+    storms: S.stormsHit, combo: S.bestCombo, dist: Math.round(S.x),
+    maxVx: Math.round(maxVx), mode: S.mode, nan };
+}
+
+function playtest() {
+  const seeds = [20261227, 1, 42, 777, 12345, 999, 31337, 2027];
+  const strats = ['none', 'hold', 'tapspam0.08', 'tapspam0.12', 'tapspam0.2', 'rhythm0.9/0.5', 'rhythm0.7/0.35',
+    'rhythm1.2/0.7', 'novice', 'mid', 'expert'];
+  console.log('strategy        n  score min/med/max      rings med  dist med  maxVx  storms med');
+  let fail = 0;
+  for (const st of strats) {
+    const rs = seeds.map(s => runBot(s, st));
+    const med = a => a.slice().sort((x, y) => x - y)[a.length >> 1];
+    const sc = rs.map(r => r.score);
+    console.log(st.padEnd(15), String(rs.length).padStart(2),
+      `${Math.min(...sc)}/${med(sc)}/${Math.max(...sc)}`.padEnd(22),
+      String(med(rs.map(r => r.rings))).padStart(5),
+      String(med(rs.map(r => r.dist))).padStart(10),
+      String(Math.max(...rs.map(r => r.maxVx))).padStart(6),
+      String(med(rs.map(r => r.storms))).padStart(8));
+    for (const r of rs) if (r.nan || r.mode !== 'end') { fail++; console.log('  !! bad run', st, r); }
+  }
+  console.log(fail ? `PLAYTEST FAIL (${fail})` : 'PLAYTEST OK — all runs finish clean');
+  return fail;
+}
+
+function soak() {
+  let fail = 0;
+  const ok = (name, cond, extra = '') => { console.log((cond ? '  ok  ' : '  FAIL') + ' ' + name + extra);
+    if (!cond) fail++; };
+
+  // 1) attract screen soak: 2 simulated hours + periodic draw
+  { const { g } = loadGame(0); const t0 = Date.now();
+    for (let i = 0; i < 2 * 3600 * 30; i++) { g.step(1 / 30); if (i % 1800 === 0) g.draw(); }
+    ok('menu attract 2h', g.S.mode === 'menu' && isFinite(g.S.x + g.S.y),
+      ` (${((Date.now() - t0) / 1000).toFixed(1)}s wall)`); }
+
+  // 2) repeated full runs back-to-back (booth queue), state clean each time
+  { const { g } = loadGame(0); const t0 = Date.now(); let clean = true, bounded = true; const mx={p:0,f:0,t:0};
+    for (let run = 0; run < 60; run++) {
+      g.reset();
+      if (g.S.score !== 0 || g.S.rings !== 0 || g.S.timeLeft !== 75 || g.S.hook) clean = false;
+      let phase = 0;
+      for (let i = 0; i < 76 * 60 && g.S.mode === 'play'; i++) {
+        phase += 1 / 60;
+        if (!g.S.holding && phase >= .4) { phase = 0; g.press(); }
+        else if (g.S.holding && phase >= .85) { phase = 0; g.release(); }
+        g.step(1 / 60);
+        mx.p=Math.max(mx.p,g.S.parts.length);mx.f=Math.max(mx.f,g.S.floats.length);mx.t=Math.max(mx.t,g.S.trail.length);
+        if (g.S.parts.length > 400 || g.S.floats.length > 60 || g.S.trail.length > 26) bounded = false;
+      }
+      if (g.S.mode !== 'end' || !isFinite(g.S.score)) clean = false;
+      g.toMenu();
+      if (g.S.trail.length || g.S.parts.length || g.S.floats.length) bounded = false;
+    }
+    ok('60 back-to-back runs, clean reset', clean, ` (${((Date.now() - t0) / 1000).toFixed(1)}s wall)`);
+    ok('particles/floats/trail bounded + cleared on menu', bounded, ` max parts=${mx.p} floats=${mx.f} trail=${mx.t}`); }
+
+  // 3) idle reset: end screen -> menu after 60s without input
+  { const { g, advance } = loadGame(0); g.reset(); g.finish();
+    advance(59000); g.step(1 / 60); const still = g.S.mode === 'end';
+    advance(2000); g.step(1 / 60);
+    ok('end idle 60s -> menu', still && g.S.mode === 'menu'); }
+
+  // 4) corrupted / hostile leaderboard data must not crash rendering
+  { const store = { 'skyhook-board-v1': '[{"name":"<img src=x>","score":"x"},42,null,{"score":5}]' };
+    const { g } = loadGame(0, store);
+    let threw = false; try { g.renderBoards(); } catch (e) { threw = true; }
+    ok('corrupted leaderboard renders safely', !threw); }
+
+  // 5) save flow: initials sanitized, double-save ignored, board sorted
+  { const { g, els } = loadGame(0); g.reset(); g.S.score = 5000; g.finish();
+    els.initials.value = 'a<b!'; els.saveForm.onsubmit({ preventDefault() {} });
+    els.initials.value = 'ZZZ'; els.saveForm.onsubmit({ preventDefault() {} });
+    const b = g.loadBoard();
+    ok('save once, sanitized initials', b.length === 1 && b[0].name === 'AB' && b[0].score === 5000,
+      ' ' + JSON.stringify(b)); }
+
+  // 6) frame cost: step+draw at 60fps must stay well under 16.7ms
+  { const { g } = loadGame(0); g.reset(); g.S.x = 20000;
+    const t0 = process.hrtime.bigint();
+    for (let i = 0; i < 3600; i++) { g.step(1 / 60); g.draw(); }
+    const ms = Number(process.hrtime.bigint() - t0) / 1e6 / 3600;
+    ok('step+draw frame cost (stub ctx)', ms < 8, ` ${ms.toFixed(3)}ms/frame`); }
+
+  console.log(fail ? `SOAK FAIL (${fail})` : 'SOAK OK');
+  return fail;
+}
+
+const mode = process.argv[2] || 'all';
+if (mode === 'detail') { for (const st of ['mid','expert','rhythm0.7/0.35'])
+  for (const seed of [20261227,1,42,777,12345,999,31337,2027])
+    console.log(st, seed, JSON.stringify(runBot(seed, st))); process.exit(0); }
+let fails = 0;
+if (mode !== 'soak') fails += playtest();
+if (mode !== 'playtest') fails += soak();
+process.exit(fails ? 1 : 0);
