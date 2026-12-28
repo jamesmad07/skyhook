@@ -32,6 +32,8 @@ clouds, and put your initials on the offline booth leaderboard.
   (bot-verified: ~1.5k, same as doing nothing).
 
 ## Run it
+**Live demo:** https://jamesmad07.github.io/skyhook/ (second-monitor board: add `?display=1`)
+
 Open `index.html` in any browser (works from `file://`), or serve the
 folder statically. No build step, no dependencies, no external assets —
 all art is drawn in code, all sound is synthesized with WebAudio.
