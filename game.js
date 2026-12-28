@@ -9,8 +9,9 @@ const rnd=()=>{seed=(seed*1103515245+12345)&0x7fffffff;return seed/0x7fffffff};
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),lerp=(a,b,t)=>a+(b-a)*t;
 
 /* ---------- audio (synthesized) ---------- */
-let AC=null;const audio=()=>{if(!AC)try{AC=new(window.AudioContext||window.webkitAudioContext)}catch(e){}if(AC&&AC.state==='suspended')AC.resume();return AC};
-function tone(f,d=.12,type='sine',g=.12,slide=0){const a=audio();if(!a)return;const o=a.createOscillator(),v=a.createGain();
+let AC=null,muted=false;try{muted=localStorage.getItem('skyhook-muted')==='1'}catch(e){}
+const audio=()=>{if(!AC)try{AC=new(window.AudioContext||window.webkitAudioContext)}catch(e){}if(AC&&AC.state==='suspended')AC.resume();return AC};
+function tone(f,d=.12,type='sine',g=.12,slide=0){if(muted)return;const a=audio();if(!a)return;const o=a.createOscillator(),v=a.createGain();
  o.type=type;o.frequency.value=f;if(slide)o.frequency.exponentialRampToValueAtTime(Math.max(40,f+slide),a.currentTime+d);
  v.gain.setValueAtTime(g,a.currentTime);v.gain.exponentialRampToValueAtTime(.001,a.currentTime+d);
  o.connect(v).connect(a.destination);o.start();o.stop(a.currentTime+d)}
@@ -75,7 +76,9 @@ function release(){S.lastInput=performance.now();S.holding=false;
   const k=clamp((S.hookT-.18)/.5,0,1);
   S.vx=Math.min(820,S.vx*(1+.12*k));S.vy-=60*k;tone(520,.14,'sine',.1,700)}}
 addEventListener('keydown',e=>{if(e.code==='Space'){e.preventDefault();if(!e.repeat)press()}
- if(e.code==='Escape')toMenu()});
+ if(e.code==='Escape')toMenu();
+ if(e.code==='KeyM'){muted=!muted;try{localStorage.setItem('skyhook-muted',muted?'1':'0')}catch(err){}
+  if(!muted)tone(880,.1,'triangle',.12)}}); // booth staff mute, persisted
 addEventListener('keyup',e=>{if(e.code==='Space')release()});
 cv.addEventListener('pointerdown',e=>{e.preventDefault();press()});
 cv.addEventListener('contextmenu',e=>e.preventDefault());

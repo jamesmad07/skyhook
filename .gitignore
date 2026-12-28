@@ -10,3 +10,6 @@ Thumbs.db
 .idea/dataSources/
 .idea/dataSources.local.xml
 *.iml.bak
+
+# internal status (odds/strategy) stays local, not in public repo
+STATUS.md
