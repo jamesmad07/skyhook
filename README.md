@@ -7,10 +7,11 @@ clouds, and put your initials on the offline booth leaderboard.
 ![SKYHOOK menu, gameplay, end screen and second-monitor leaderboard](docs/contact-sheet.jpg)
 
 ## Why it fits a booth queue
-- **One button, zero tutorial:** SPACE / click / touch — hold & release.
-  The anchor a press would grab pulses on screen, and the first seconds of
-  a run carry a fading hint, so anyone understands it by watching the
-  player ahead of them.
+- **One button, zero tutorial:** SPACE / ↑ / W / click / touch / gamepad —
+  hold & release. The anchor a press would grab pulses on screen, the
+  first seconds of a run carry a fading hint, and the attract screen
+  plays itself with the real grapple physics, so anyone understands it
+  by watching the player (or the demo) ahead of them.
 - **75-second runs** keep the line moving; ESC resets instantly, an
   untouched end screen returns to the attract screen after 60 s, and every
   reset is verified clean by the soak test below.
@@ -27,9 +28,15 @@ clouds, and put your initials on the offline booth leaderboard.
   you stop threading rings and resets on a storm clip (−300) or a cloud
   bounce. End screen gives a rank title (First Flight → Cloud Hopper →
   Sky Runner → Storm Rider → Sky Legend) plus a rings/stars/best-combo
-  breakdown. Anti-exploit by design: release boost scales with real
+  breakdown, the points gap to the next rank, your position on the
+  booth board, and one coaching tip from that run's own stats — the
+  requeue hook. Anti-exploit by design: release boost scales with real
   swing time and re-grappling has a cooldown, so tap-spam earns nothing
   (bot-verified: ~1.5k, same as doing nothing).
+- **Accessible by shape, not just colour:** gold ring (thread it), star
+  (grab it), dark storm cloud with lightning (dodge it) read without
+  colour vision; `prefers-reduced-motion` disables screen shake and
+  speed lines.
 
 ## Run it
 **Live demo:** https://jamesmad07.github.io/skyhook/ (second-monitor board: add `?display=1`)
@@ -44,18 +51,21 @@ scroll/zoom interference mid-swing).
 ## Controls
 | Input | Action |
 |---|---|
-| Hold SPACE / mouse / touch | Grapple the glowing sky anchor and swing |
+| Hold SPACE / ↑ / W / mouse / touch / gamepad button | Grapple the glowing sky anchor and swing |
 | Release | Let go and fly (longer swing = bigger boost) |
 | ESC | Reset to attract screen for the next player |
+| M | Mute (persisted for booth staff) |
 
 ## Tech
-Vanilla HTML/CSS/JS (~270 lines of JS), canvas rendering with parallax
-sky islands, pendulum grapple physics, deterministic seeded world
-(`?seed=N` for a different sky; same seed = same course for every player
-in the queue, which keeps the leaderboard fair), synthesized audio,
-windowed entity scans so step+draw stays far under a frame budget on
-booth hardware. Screenshot hooks for judges/media: `?shot=play`,
-`?shot=end`, `?display=1`.
+Vanilla HTML/CSS/JS (single `game.js`, no build step), canvas rendering
+with parallax sky islands, pendulum grapple physics, deterministic
+seeded world (`?seed=N` for a different sky; same seed = same course for
+every player in the queue, which keeps the leaderboard fair),
+synthesized audio, windowed entity scans so step+draw stays far under a
+frame budget on booth hardware. Screenshot hooks for judges/media:
+`?shot=play`, `?shot=end`, `?display=1` (screenshots in `docs/` use
+those hooks with a seeded demo board, disclosed here rather than passed
+off as real players).
 
 ## QA (reproducible)
 `node tools/qa.js all` drives the **real** `game.js` headlessly in Node
@@ -66,9 +76,11 @@ booth hardware. Screenshot hooks for judges/media: `?shot=play`,
   hold 1,310 · tap-spam ≤1,727 · novice 1,932 · mid 3,601 · best rhythm
   4,672 (max 7,052) · expert heuristic max 11,328 on a 12-ring run.
   Sky Legend (8,000) is reachable but rare; every run finishes clean.
-- **Soak:** 2-hour attract screen, 60 back-to-back full runs with clean
-  reset assertions, 60 s end-screen idle reset, corrupted-leaderboard
-  boot, save-flow sanitization, particle/float/trail caps, frame cost.
+- **Soak:** 2-hour attract screen (asserted to really grapple and thread
+  rings), 60 back-to-back full runs with clean reset assertions, 60 s
+  end-screen idle reset, corrupted-leaderboard boot, save-flow
+  sanitization, end-screen next-rank/tip, particle/float/trail caps,
+  frame cost.
 
 This harness caught real defects before any human playtest: a world that
 ended before good runs did, unbounded swing speed, a hold-forever

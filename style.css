@@ -200,6 +200,21 @@ button.ghost {
     color: #ffe45e
 }
 
+.next {
+    font-size: 21px;
+    font-weight: bold;
+    color: #ffe45e;
+    text-shadow: 0 2px 8px #000;
+    margin: -8px 0 4px
+}
+
+.tip {
+    font-size: 16px;
+    color: #cfefff;
+    text-shadow: 0 2px 8px #000;
+    margin-bottom: 8px
+}
+
 .final {
     font-size: 30px
 }
@@ -232,6 +247,24 @@ button.ghost {
 #saveForm button {
     font-size: 19px;
     padding: 12px 24px
+}
+
+/* end screen must fit rank+tip+form+full top-10+next-player in 720p */
+#end .tag {
+    margin: 6px 0 10px
+}
+
+#end .board {
+    margin-top: 10px;
+    padding: 6px 22px
+}
+
+#end .board table {
+    font-size: 16px
+}
+
+#end .board td {
+    padding: 1px 10px
 }
 
 #boardOnly .board {
@@ -306,56 +339,50 @@ button.ghost {
 }
 
 @media (orientation: portrait) {
+    /* stage is 16:9 letterboxed: panel content must fit ~56vw height.
+       Board + tip return in landscape (the booth format). */
     .rotate {
         display: block;
         color: #ffd23f;
-        font-size: 12px;
-        margin-top: 6px
+        font-size: 11px;
+        margin-top: 4px
     }
 
     .panel {
-        padding: 6px;
+        padding: 4px;
         justify-content: center
     }
 
     .kicker {
-        font-size: 9px;
+        font-size: 8px;
         letter-spacing: 2px
     }
 
     h1 {
-        font-size: 38px
+        font-size: 34px
     }
 
     h2 {
-        font-size: 26px
+        font-size: 22px
     }
 
     .tag {
-        font-size: 12px;
-        margin: 4px 0 8px
+        font-size: 11px;
+        margin: 2px 0 6px
     }
 
     button {
-        font-size: 16px;
-        padding: 9px 22px
+        font-size: 14px;
+        padding: 7px 20px
     }
 
-    .keys {
+    .keys, .board, .tip {
         display: none
     }
 
-    .board {
-        margin-top: 8px;
-        padding: 6px 12px
-    }
-
-    .board table {
-        font-size: 13px
-    }
-
-    .board h3 {
-        font-size: 11px
+    .next {
+        font-size: 12px;
+        margin: 0 0 4px
     }
 
     .pill {

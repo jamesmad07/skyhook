@@ -13,3 +13,6 @@ Thumbs.db
 
 # internal status (odds/strategy) stays local, not in public repo
 STATUS.md
+
+# demo video binary lives in workspace, not git (27 MB)
+video/

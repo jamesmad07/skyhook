@@ -157,7 +157,18 @@ function soak() {
     ok('save once, sanitized initials', b.length === 1 && b[0].name === 'AB' && b[0].score === 5000,
       ' ' + JSON.stringify(b)); }
 
-  // 6) frame cost: step+draw at 60fps must stay well under 16.7ms
+  // 6) attract demo really grapples + threads rings; end screen hooks set
+  { const { g, els } = loadGame(0); let hooked = 0, ringHits = 0;
+    for (let i = 0; i < 90 * 60; i++) { g.step(1 / 60);
+      if (g.S.hook) hooked++;
+      ringHits = g.world().rings.filter(r => r.hit).length; }
+    ok('attract demo grapples + threads rings', hooked > 600 && ringHits >= 1,
+      ` hookedFrames=${hooked} ringsHit=${ringHits}`);
+    g.reset(); g.S.score = 4100; g.S.rings = 5; g.S.stormsHit = 3; g.finish();
+    ok('end screen next-rank + tip', /pts to STORM RIDER/.test(els.nextRank.textContent) &&
+      els.tip.textContent.length > 10, ' ' + els.nextRank.textContent); }
+
+  // 7) frame cost: step+draw at 60fps must stay well under 16.7ms
   { const { g } = loadGame(0); g.reset(); g.S.x = 20000;
     const t0 = process.hrtime.bigint();
     for (let i = 0; i < 3600; i++) { g.step(1 / 60); g.draw(); }

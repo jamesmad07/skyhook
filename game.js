@@ -10,6 +10,9 @@ const rnd = () => {
     return seed / 0x7fffffff
 };
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), lerp = (a, b, t) => a + (b - a) * t;
+/* accessibility: honour reduced-motion (no shake / speed lines) */
+const REDUCED = typeof matchMedia !== 'undefined' &&
+    matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 /* ---------- audio (synthesized) ---------- */
 let AC = null, muted = false;
@@ -94,7 +97,7 @@ let world = genWorld();
 const S = {
     mode: 'menu', t: 0, timeLeft: 75, score: 0, combo: 1, bestCombo: 1, rings: 0, stars: 0, stormsHit: 0,
     x: 180, y: 360, vx: 340, vy: 0, hook: null, hookT: 0, cool: 0, comboT: 0, holding: false, hookedOnce: false,
-    trail: [], parts: [], floats: [], shake: 0, lastInput: performance.now(), saved: false
+    trail: [], parts: [], floats: [], shake: 0, lastInput: performance.now(), saved: false, lastTick: 99
 };
 
 function reset() {
@@ -124,7 +127,8 @@ function reset() {
         floats: [],
         shake: 0,
         lastInput: performance.now(),
-        saved: false
+        saved: false,
+        lastTick: 99
     });
     $('menu').classList.add('hidden');
     $('end').classList.add('hidden');
@@ -250,11 +254,17 @@ function release() {
     }
 }
 
+/* one button, many devices: Space / ArrowUp / W / mouse / touch / gamepad.
+   Typing initials must never trigger the game (W is a valid initial). */
+const HOLD_KEYS = ['Space', 'ArrowUp', 'KeyW'];
+const typing = e => e.target && e.target.tagName === 'INPUT';
 addEventListener('keydown', e => {
-    if (e.code === 'Space') {
+    if (typing(e)) return;
+    if (HOLD_KEYS.includes(e.code)) {
         e.preventDefault();
         if (!e.repeat) press()
     }
+    if (e.code === 'Enter' && S.mode === 'menu') reset();
     if (e.code === 'Escape') toMenu();
     if (e.code === 'KeyM') {
         muted = !muted;
@@ -266,8 +276,21 @@ addEventListener('keydown', e => {
     }
 }); // booth staff mute, persisted
 addEventListener('keyup', e => {
-    if (e.code === 'Space') release()
+    if (!typing(e) && HOLD_KEYS.includes(e.code)) release()
 });
+/* gamepad: any face button is the one button (booth controllers) */
+let padHeld = false;
+function pollPad() {
+    if (typeof navigator === 'undefined' || !navigator.getGamepads) return;
+    let held = false;
+    for (const p of navigator.getGamepads())
+        if (p && p.buttons.slice(0, 4).some(b => b.pressed)) held = true;
+    if (held && !padHeld) {
+        if (S.mode === 'end') toMenu(); else press()
+    }
+    if (!held && padHeld) release();
+    padHeld = held
+}
 cv.addEventListener('pointerdown', e => {
     e.preventDefault();
     press()
@@ -332,6 +355,10 @@ $('saveForm').onsubmit = e => {
     } catch (e) {/* private mode: board is session-only */
     }
     renderBoards();
+    const pos = b.filter(r => r.score > Math.floor(S.score)).length + 1;
+    $('nextRank').textContent = pos <= 10
+        ? `🏆 Saved — #${pos} on the booth board. Next player, beat that!`
+        : 'Saved. The board still needs a bigger run!';
     tone(660, .15, 'triangle', .14);
     setTimeout(() => tone(990, .2, 'triangle', .14), 120);
     $('again').focus()
@@ -357,12 +384,72 @@ function updateFx(dt) {
 
 function step(dt) {
     S.t += dt;
-    if (S.mode === 'menu') { // attract: gentle auto-swing behind title
+    if (S.mode === 'menu') {
+        /* attract demo: the game plays itself behind the title with the
+           same grapple physics, so the queue learns hold/release by
+           watching. No score, no timer; world resets on start. */
+        S.cool = Math.max(0, S.cool - dt);
+        S.vy += 980 * dt;
+        S.vx = lerp(S.vx, 430, dt * .25);
+        if (!S.hook && S.cool <= 0 && S.vy > 60) {
+            const a = findAnchor();
+            if (a) {
+                S.hook = {x: a.x, y: a.y, len: Math.hypot(a.x - S.x, a.y - S.y)};
+                S.hookT = 0
+            }
+        }
+        if (S.hook) {
+            S.hookT += dt;
+            if (S.vy < -180 || S.hookT > 1.05 || S.x > S.hook.x + 90) {
+                S.hook = null;
+                S.cool = .3;
+                S.vx = Math.min(820, S.vx * 1.1);
+                S.vy -= 55
+            }
+        }
+        if (S.hook) {
+            const dx = S.x - S.hook.x, dy = S.y - S.hook.y, d = Math.hypot(dx, dy) || 1;
+            if (d > S.hook.len) {
+                S.x = S.hook.x + dx / d * S.hook.len;
+                S.y = S.hook.y + dy / d * S.hook.len;
+                const vr = (S.vx * dx + S.vy * dy) / d;
+                if (vr > 0) {
+                    S.vx -= vr * dx / d;
+                    S.vy -= vr * dy / d
+                }
+            }
+            S.vx += 420 * Math.min(1, S.hookT * 2.5) * dt
+        }
+        S.vx = Math.min(860, S.vx);
         S.x += S.vx * dt;
-        S.y = 360 + Math.sin(S.t * 1.6) * 90;
+        S.y += S.vy * dt;
+        if (S.y > H - 96) {
+            S.y = H - 96;
+            S.vy = -Math.abs(S.vy) * .45
+        }
+        if (S.y < 56) {
+            S.y = 56;
+            S.vy = Math.abs(S.vy) * .4
+        }
+        for (let i = firstAfter(world.rings, S.x - 90); i < world.rings.length; i++) {
+            const r = world.rings[i];
+            if (r.x > S.x + 90) break;
+            if (!r.hit && Math.abs(r.x - S.x) < 26 + Math.abs(S.vx * dt) &&
+                Math.abs(r.y - S.y) < r.r) {
+                r.hit = true;
+                burst(r.x, r.y, '#ffd23f', 26)
+            }
+        }
+        S.trail.push({x: S.x, y: S.y});
+        if (S.trail.length > 26) S.trail.shift();
         updateFx(dt);
         if (S.x > 9000) {
             S.x = 180;
+            S.y = 360;
+            S.vx = 430;
+            S.vy = 0;
+            S.hook = null;
+            S.trail = [];
             world = genWorld()
         }
         return
@@ -444,6 +531,8 @@ function step(dt) {
             const pts = 300 + 75 * (S.combo - 1);
             S.score += pts; // combo feeds score, never snowballs it
             float(r.x, r.y - r.r - 14, 'RING +' + pts, '#ffd23f');
+            if (S.combo === 4) float(r.x, r.y + r.r + 34, 'COMBO ×4 — ON FIRE!', '#ffb703');
+            if (S.combo === 8) float(r.x, r.y + r.r + 34, 'MAX COMBO ×8!', '#ffb703');
             burst(r.x, r.y, '#ffd23f', 26);
             tone(1046, .18, 'triangle', .16, 500)
         } else if (!r.passed && prevX < r.x && S.x >= r.x) {
@@ -482,6 +571,10 @@ function step(dt) {
     }
     S.trail.push({x: S.x, y: S.y});
     if (S.trail.length > 26) S.trail.shift();
+    /* final-seconds drama: audible ticks, no scoring change */
+    const tick = Math.ceil(S.timeLeft);
+    if (tick <= 5 && tick < S.lastTick) tone(1180, .09, 'square', .07);
+    S.lastTick = tick;
     updateFx(dt);
     hud();
     if (performance.now() - S.lastInput > 90000) toMenu()
@@ -494,9 +587,27 @@ function finish() {
     $('hud').classList.add('hidden');
     $('end').classList.remove('hidden');
     const sc = Math.floor(S.score);
-    $('rank').textContent = sc >= 8000 ? '☁ SKY LEGEND' : sc >= 5200 ? '⚡ STORM RIDER' : sc >= 3200 ? '🪝 SKY RUNNER' : sc >= 1800 ? '🌤 CLOUD HOPPER' : '🎈 FIRST FLIGHT';
+    const RANKS = [[8000, '☁ SKY LEGEND'], [5200, '⚡ STORM RIDER'], [3200, '🪝 SKY RUNNER'],
+        [1800, '🌤 CLOUD HOPPER'], [0, '🎈 FIRST FLIGHT']];
+    const ri = RANKS.findIndex(r => sc >= r[0]);
+    $('rank').textContent = RANKS[ri][1];
     $('finalScore').textContent = sc.toLocaleString();
     $('stats').innerHTML = `${S.rings} rings · ${S.stars} stars · best combo ×${S.bestCombo} · ${S.stormsHit} storm${S.stormsHit === 1 ? '' : 's'} clipped`;
+    /* replay hooks a spectator can read: next-rank gap + board position */
+    const board = loadBoard();
+    const pos = board.filter(r => r.score > sc).length + 1;
+    const gap = ri > 0 ? `${(RANKS[ri - 1][0] - sc).toLocaleString()} pts to ${RANKS[ri - 1][1].replace(/^[^A-Z]+/, '')}`
+        : 'Top rank — defend the board!';
+    const place = pos <= 10 ? `That is #${pos} on the booth board — save it!`
+        : `${(board[9].score - sc + 1).toLocaleString()} pts short of the board.`;
+    $('nextRank').textContent = `${gap} · ${place}`;
+    /* one coaching tip from this run's own stats */
+    $('tip').textContent = '💡 ' + (S.stormsHit >= 3
+        ? 'Storm clouds cost 300 and your combo — release earlier to arc over them.'
+        : S.rings <= 2 ? 'Aim your release to fly through gold rings — combo is where the points are.'
+            : S.bestCombo <= 2 ? 'Thread rings back-to-back: a ×8 combo pays 825 a ring.'
+                : S.stars < 10 ? 'Stars pay 10 + 5×combo — grab them while your combo is high.'
+                    : 'Legend pace: keep the combo fed — it decays after 6 s without a ring.');
     $('initials').value = '';
     renderBoards();
     tone(784, .2, 'triangle', .15);
@@ -540,7 +651,8 @@ function island(x, y, s) {
 }
 
 function draw() {
-    const cam = S.x - 360 + (S.shake ? (rnd() - .5) * S.shake : 0), camY = clamp((S.y - 360) * .22, -50, 60);
+    const cam = S.x - 360 + (S.shake && !REDUCED ? (rnd() - .5) * S.shake : 0),
+        camY = clamp((S.y - 360) * .22, -50, 60);
     const g = ctx.createLinearGradient(0, 0, 0, H);
     g.addColorStop(0, '#071b4d');
     g.addColorStop(.45, '#0b4fa8');
@@ -747,7 +859,7 @@ function draw() {
     }
     ctx.globalAlpha = 1;
     // speed lines sell velocity in stills and video
-    if (S.mode === 'play' && S.vx > 640) {
+    if (S.mode === 'play' && S.vx > 640 && !REDUCED) {
         ctx.strokeStyle = '#ffffff55';
         ctx.lineWidth = 3;
         ctx.beginPath();
@@ -775,7 +887,15 @@ function draw() {
     if (S.mode === 'play' && S.timeLeft <= 10) {
         ctx.fillStyle = '#ff5964';
         ctx.font = 'bold 44px Verdana';
-        ctx.fillText(String(Math.ceil(S.timeLeft)), W / 2, 86)
+        ctx.textAlign = 'center';
+        ctx.fillText(String(Math.ceil(S.timeLeft)), W / 2, 86);
+        if (S.timeLeft > 9) {
+            ctx.font = 'bold 30px Verdana';
+            ctx.strokeStyle = '#02102a';
+            ctx.lineWidth = 6;
+            ctx.strokeText('FINAL 10 SECONDS!', W / 2, 128);
+            ctx.fillText('FINAL 10 SECONDS!', W / 2, 128)
+        }
     }
 }
 
@@ -817,6 +937,7 @@ let last = performance.now();
 (function loop(now) {
     const dt = Math.min(.033, (now - last) / 1000);
     last = now;
+    pollPad();
     step(dt);
     draw();
     requestAnimationFrame(loop)

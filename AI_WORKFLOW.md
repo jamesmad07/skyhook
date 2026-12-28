@@ -65,6 +65,18 @@ accounts, fees, or publishing.
    what you grab), a fading first-seconds hint, "SO CLOSE!" ring
    near-miss feedback, combo pop + decay float, low-time HUD state,
    speed lines, initials autofocus on keyboard booths only.
+   - Round 3 (competitor re-check, 28 Dec): the public gallery had
+     gained more aim trainers (SKYSHOT ×2, Cloud9 Flick Shot) whose
+     results screens carry a coaching tip and colour-blind shape
+     coding — two booth features we lacked. Closed without touching
+     verified balance: end screen now shows next-rank gap, board
+     position and a coaching tip from the run's own stats; entities
+     are shape-coded and reduced-motion is honoured; the attract
+     screen now plays itself with the real grapple physics (asserted
+     in the soak: it grapples and threads rings); ArrowUp/W/gamepad
+     joined Space/click/touch. Bot medians after the round are
+     bit-identical to before it — the harness proves the polish did
+     not move the balance.
 
 4. **Honest probability reporting.** The owner is given a numeric win
    chance with its basis (field size, paid places, competitor polish),
@@ -76,7 +88,7 @@ accounts, fees, or publishing.
 
 5. **Reproducibility as a feature.** Zero dependencies, zero external
    assets, deterministic seeded world, `node tools/qa.js all` re-runs
-   the whole QA story in ~15 seconds. A judge (or a booth operator on
+   the whole QA story in under a minute. A judge (or a booth operator on
    flaky venue Wi-Fi) needs nothing but a browser.
 
 ## JetBrains tooling

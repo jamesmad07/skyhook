@@ -1,7 +1,11 @@
 # Devpost submission draft — SKYHOOK (Category 3)
 
-Internal draft; paste into Devpost at submit time. Fill bracketed links
-after repo/Pages/video exist. Every claim below must stay literally true.
+Copy-paste ready. Only bracket left: YouTube URL after upload.
+Every claim below is literally true and reproducible from the repo.
+Category to select at submit: **Category 3 (Event Mini Game)**.
+Gallery order: `docs/shot-menu.png` (thumbnail — title + attract rope),
+`docs/shot-play.png`, `docs/shot-end.png`, `docs/shot-display.png`,
+`docs/webstorm-skyhook.png`, `docs/contact-sheet.jpg`.
 
 ## Title
 SKYHOOK — Grapple the Storm
@@ -17,15 +21,21 @@ the opposite skill: swing timing, release angle, and trajectory reading —
 the anticipation competitive players train, in one button.
 
 ## What it does
-- Hold SPACE / click / touch to grapple the glowing sky anchor and swing;
-  release to fly. Longer swing, bigger boost.
+- Hold SPACE / ↑ / W / click / touch / gamepad button to grapple the
+  glowing sky anchor and swing; release to fly. Longer swing, bigger
+  boost. The attract screen plays itself with the real grapple physics,
+  so the queue learns the game by watching.
 - Thread gold rings to build a combo (max ×8, decays if unfed), grab
-  stars, dodge storm clouds (−300 and combo reset).
+  stars, dodge storm clouds (−300 and combo reset). Entities are
+  shape-coded (ring / star / lightning cloud), not colour-only, and
+  `prefers-reduced-motion` disables shake and speed lines.
 - 75-second runs end on a rank screen (First Flight → Sky Legend) with a
-  rings/stars/best-combo breakdown and arcade-initials entry.
+  rings/stars/best-combo breakdown, the points gap to the next rank,
+  your position on the booth board, one coaching tip from that run's
+  stats, and arcade-initials entry.
 - Offline top-10 leaderboard in localStorage; `?display=1` turns a second
   monitor into a live booth board that updates on every save.
-- Attract screen, ESC instant reset, 60 s idle return to menu, M to mute:
+- ESC instant reset, 60 s idle return to menu, M to mute (persisted):
   built for a full day of booth traffic with zero staff babysitting.
 
 ## How we built it
@@ -38,8 +48,8 @@ budget on booth hardware. The project was opened and verified in
 WebStorm 2026.3.2: committed `.idea/` settings, code inspections run
 (one real type fix applied, the rest triaged in `docs/JETBRAINS.md`),
 and the formatter applied over all sources with QA re-verified after.
-Balance and stability are
-bot-verified: `node tools/qa.js all` drives the real game headlessly with
+Balance and stability are bot-verified: `node tools/qa.js all` drives
+the real game headlessly with
 11 bot strategies × 8 seeds plus a soak suite (2-hour attract, 60
 back-to-back runs, corrupted-leaderboard boot). That harness found and
 killed a tap-spam score exploit, combo snowballing, and a boot crash
@@ -60,6 +70,33 @@ repo and a second-monitor leaderboard mode for event staff.
 ## What's next
 Human playtest tuning at a real booth, optional daily-seed mode, and a
 hardcore no-hint variant for finals queues.
+
+## Methodology write-up (separate Devpost field)
+Problem: a booth game must teach itself to a stranger in seconds, end
+in under 3 minutes, reset cleanly for the next fan, and keep a
+leaderboard with no Wi-Fi — while not being the tenth aim trainer in
+the gallery. Approach: (1) competitor gap analysis of the public
+gallery first; the grapple-swing mechanic, floating-island sky and
+SKYHOOK title were chosen against the field. (2) Constraint-first
+build: one button (Space/↑/W/click/touch/gamepad), 75-second runs,
+zero dependencies/assets, deterministic seeded course so every player
+in the queue faces the same sky and the board stays fair. (3)
+Playtest by simulation: `node tools/qa.js all` runs the real game
+headlessly — 11 bot strategies × 8 seeds (including tap-spam exploit
+probes) plus soak (2-hour attract demo, 60 back-to-back runs,
+corrupted-leaderboard boot). It caught and killed a tap-spam exploit
+(median 8,741 → ≤1,727), combo snowballing (27,637 → max 11,328) and
+a boot crash; final medians: no-input 1,346, mid 3,601, best rhythm
+4,672, Sky Legend (8,000) rare but reachable. (4) Screenshot-driven
+visual QA at desktop and phone viewports. Result: a complete
+attract → play → rank → leaderboard → next-player loop that runs from
+a file, offline, with reproducible evidence in the repo.
+
+## Bonus: Best AI-Powered Workflow Story
+Case study: https://github.com/jamesmad07/skyhook/blob/main/AI_WORKFLOW.md
+(competitor-gap-first concept choice, bot playtesting that caught
+exploits a human playtester would miss, screenshot QA, WebStorm as
+independent verification layer, honest win-chance reporting).
 
 ## Built with
 JavaScript, HTML5 Canvas, WebAudio, WebStorm 2026.3.2
