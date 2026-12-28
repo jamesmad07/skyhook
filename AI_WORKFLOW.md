@@ -2,8 +2,8 @@
 
 > Draft for the Best AI-Powered Workflow Story bonus ($1,000). Every claim
 > below is from the actual build log and is reproducible from this repo.
-> The JetBrains section is completed only after the tool has really been
-> used on this project — it is marked pending, not embellished.
+> The JetBrains section below was completed only after the tool had
+> really been used on this project — nothing was claimed in advance.
 
 ## The team shape
 SKYHOOK was built by a small AI agent team ("Kantor Muse") coordinated by
@@ -80,13 +80,32 @@ accounts, fees, or publishing.
    flaky venue Wi-Fi) needs nothing but a browser.
 
 ## JetBrains tooling
-<!-- PENDING — fill in after real use, with: IDE + version, how the
-     project was opened, .idea/ committed, inspections run and their
-     findings (fixed or consciously accepted), formatter result, and a
-     screenshot for the gallery/video. Planned route per STATUS.md:
-     WebStorm 30-day trial (official terms allow commercial use during
-     trial), GUI open once so .idea/ is IDE-generated, then
-     `webstorm.sh inspect` / `webstorm.sh format` CLI passes. -->
-Not yet run. This section stays empty until the IDE has actually been
-used on this codebase; the plan and its licensing rationale are tracked
-in `STATUS.md`.
+**WebStorm 2026.3.2** (build WS-263.9005.87), official download,
+SHA-256 verified, run on the anonymous 30-day trial (activated
+2026-12-28, valid through 2027-01-26; trial terms allow commercial
+use, which matters for a cash-prize hackathon — the free
+non-commercial licence was deliberately not used). The registration
+code for a free All Products Pack arrives by email within 5 business
+days and could miss our submit target, so the trial is the schedule
+insurance; the code will still be redeemed if it lands.
+
+What the IDE actually did on this codebase:
+- Opened the project in the GUI; committed the IDE-generated shared
+  `.idea/` settings (personal `workspace.xml` gitignored).
+  Screenshot: `docs/webstorm-skyhook.png`.
+- Ran code inspections (`inspect.sh`, Project Default profile) before
+  and after formatting. First pass: 34 problems, one real fix —
+  `ctx.fillText(Math.ceil(...))` now passes a string. The rest were
+  triaged in writing (QA-harness stubs, vendor-prefix fallback,
+  a jQuery false positive against our own `$` helper, a CSS class
+  toggled from JS) instead of being churned or hidden.
+- Ran the formatter (`format.sh`) over `game.js`, `index.html`,
+  `style.css`: compact single-line sources became standard readable
+  code (823-line game.js). `node tools/qa.js all` re-ran green with
+  identical bot medians, proving the reformat changed layout only.
+
+Full evidence and triage table: `docs/JETBRAINS.md`. The workflow point
+for the bonus story: the AI team treated the IDE the same way it
+treated its own QA harness — run it, read every finding, fix what is
+real, document what is consciously accepted, and never claim tooling
+use that had not happened yet.

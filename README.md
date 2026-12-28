@@ -78,16 +78,14 @@ boot crash. Each fix was re-verified with the same harness. See
 `AI_WORKFLOW.md` for the full story.
 
 ## JetBrains tooling
-<!-- Honest status, updated only after real use: the WebStorm trial slice
-     (open project, commit .idea/, run inspections + formatter, fix real
-     findings) is scheduled before submission and is NOT done yet. This
-     section will name the IDE version, the inspections run, and what
-     they found — nothing here is claimed in advance. -->
-Planned and tracked in `STATUS.md`: open this project in WebStorm,
-commit the generated `.idea/` settings, run code inspections and the
-formatter over the sources, fix any real findings, and document the
-results here and in `AI_WORKFLOW.md` (Best AI-Powered Workflow Story
-bonus entry).
+Built and verified with **WebStorm 2026.3.2** (30-day trial, anonymous;
+trial terms allow commercial use). The project was opened in the IDE,
+the generated `.idea/` settings are committed, code inspections and the
+formatter were run over the sources, the one real finding
+(`fillText` number→string) was fixed, and the full QA harness stayed
+green after formatting. Full evidence, including honest triage of the
+remaining inspection notes: `docs/JETBRAINS.md`. Screenshot:
+`docs/webstorm-skyhook.png`.
 
 ## License
 MIT — see `LICENSE`.
