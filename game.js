@@ -4,7 +4,9 @@ const cv = document.getElementById('game'), ctx = cv.getContext('2d');
 const W = 1280, H = 720, TAU = Math.PI * 2;
 const $ = id => document.getElementById(id);
 const params = new URLSearchParams(location.search);
-let seed = +(params.get('seed') || 20261227);
+const COURSE_SEED = +(params.get('seed') || 20261227);
+const SHOT = params.get('shot'); // screenshot hooks must not write real PBs
+let seed = COURSE_SEED;
 const rnd = () => {
     seed = (seed * 1103515245 + 12345) & 0x7fffffff;
     return seed / 0x7fffffff
@@ -47,7 +49,7 @@ function tone(f, d = .12, type = 'sine', g = .12, slide = 0) {
 /* ---------- world generation (deterministic) ---------- */
 const WORLD = 80000; // > max bot distance (~61k tap-spam probe) with margin
 function genWorld() {
-    seed = +(params.get('seed') || 20261227);
+    seed = COURSE_SEED;
     const anchors = [], rings = [], stars = [], storms = [], islands = [];
     for (let x = 420; x < WORLD; x += 330 + rnd() * 260) anchors.push({x, y: 90 + rnd() * 150});
     for (let x = 900; x < WORLD; x += 950 + rnd() * 700) rings.push({
@@ -177,6 +179,12 @@ function hud(force) {
         }
         hudCache.cb = S.combo
     }
+    /* combo decay bar (display only — bots and balance never read it) */
+    const bw = S.combo > 1 ? Math.round(clamp(S.comboT / 6, 0, 1) * 100) : 0;
+    if (force || hudCache.bw !== bw) {
+        $('comboBar').style.width = bw + '%';
+        hudCache.bw = bw
+    }
 }
 
 function float(x, y, txt, col) {
@@ -265,6 +273,7 @@ addEventListener('keydown', e => {
         if (!e.repeat) press()
     }
     if (e.code === 'Enter' && S.mode === 'menu') reset();
+    if (e.code === 'Enter' && S.mode === 'end') toMenu(); // next player, no mouse hunt
     if (e.code === 'Escape') toMenu();
     if (e.code === 'KeyM') {
         muted = !muted;
@@ -364,6 +373,43 @@ $('saveForm').onsubmit = e => {
     $('again').focus()
 };
 addEventListener('storage', renderBoards);
+
+/* ---------- personal best + shareable result (display/storage only) ---------- */
+const PB_KEY = 'skyhook-pb-v1';
+const loadPB = () => {
+    try {
+        const v = JSON.parse(localStorage.getItem(PB_KEY));
+        return v && isFinite(v.score) ? Math.max(0, Math.floor(v.score)) : 0
+    } catch (e) {
+        return 0
+    }
+};
+/* deterministic checksum of the run + course seed: booth staff can tell a
+   photographed result card from an edited one (offline, no server claim) */
+function runCode() {
+    const s = [COURSE_SEED, Math.floor(S.score), S.rings, S.stars, S.bestCombo, S.stormsHit].join('|');
+    let h = 2166136261;
+    for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619);
+    return 'SKY-' + (h >>> 0).toString(36).toUpperCase().padStart(6, '0').slice(-6)
+}
+
+function shareText() {
+    const rank = $('rank').textContent.replace(/^[^A-Z]+/, '');
+    return `SKYHOOK — ${Math.floor(S.score).toLocaleString()} pts · ${rank} · ${S.rings} rings · ` +
+        `best combo ×${S.bestCombo} · run code ${runCode()}. Beat that: https://jamesmad07.github.io/skyhook/`
+}
+
+$('share').onclick = e => {
+    const btn = e.currentTarget;
+    btn.blur();
+    const done = ok => {
+        btn.textContent = ok ? '✓ COPIED!' : 'COPY FAILED';
+        setTimeout(() => btn.textContent = '⧉  COPY RESULT', 1600)
+    };
+    if (typeof navigator !== 'undefined' && navigator.clipboard && navigator.clipboard.writeText)
+        navigator.clipboard.writeText(shareText()).then(() => done(true), () => done(false));
+    else done(false)
+};
 
 /* ---------- simulation ---------- */
 function updateFx(dt) {
@@ -534,7 +580,7 @@ function step(dt) {
             if (S.combo === 4) float(r.x, r.y + r.r + 34, 'COMBO ×4 — ON FIRE!', '#ffb703');
             if (S.combo === 8) float(r.x, r.y + r.r + 34, 'MAX COMBO ×8!', '#ffb703');
             burst(r.x, r.y, '#ffd23f', 26);
-            tone(1046, .18, 'triangle', .16, 500)
+            tone(880 + S.combo * 90, .18, 'triangle', .16, 500) // pitch ladder sells the combo
         } else if (!r.passed && prevX < r.x && S.x >= r.x) {
             r.passed = true;
             if (Math.abs(r.y - S.y) < r.r + 52) float(r.x, r.y - r.r - 14, 'SO CLOSE!', '#cfefff')
@@ -608,6 +654,14 @@ function finish() {
             : S.bestCombo <= 2 ? 'Thread rings back-to-back: a ×8 combo pays 825 a ring.'
                 : S.stars < 10 ? 'Stars pay 10 + 5×combo — grab them while your combo is high.'
                     : 'Legend pace: keep the combo fed — it decays after 6 s without a ring.');
+    /* personal best on this machine + run code; screenshot hooks never persist */
+    const pb = loadPB(), isPB = sc > pb;
+    if (isPB && !SHOT) try {
+        localStorage.setItem(PB_KEY, JSON.stringify({score: sc, at: Date.now()}))
+    } catch (e) {/* private mode: PB is session-only */
+    }
+    $('pb').textContent = (isPB ? '★ NEW PERSONAL BEST! ' :
+        pb ? `Personal best on this machine: ${pb.toLocaleString()} · ` : '') + 'Run code ' + runCode();
     $('initials').value = '';
     renderBoards();
     tone(784, .2, 'triangle', .15);
@@ -905,8 +959,7 @@ if (params.get('display') === '1') {
     $('boardOnly').classList.remove('hidden')
 }
 renderBoards();
-const shot = params.get('shot');
-if (shot === 'play') {
+if (SHOT === 'play') {
     reset();
     S.x = 2600;
     S.y = 330;
@@ -924,7 +977,7 @@ if (shot === 'play') {
     hud(true);
     for (let i = 0; i < 40; i++) step(1 / 60)
 }
-if (shot === 'end') {
+if (SHOT === 'end') {
     reset();
     S.score = 8640;
     S.rings = 9;

@@ -37,6 +37,38 @@ canvas {
     transition: transform .13s
 }
 
+/* combo decay bar: the 6s ring-feeding window, visible at a glance */
+.comboBar {
+    height: 6px;
+    margin-top: 4px;
+    border-radius: 3px;
+    background: #ffffff2e;
+    overflow: hidden
+}
+
+.comboBar i {
+    display: block;
+    height: 100%;
+    width: 0;
+    background: linear-gradient(90deg, #ffb703, #ffd23f);
+    border-radius: 3px
+}
+
+.pb {
+    font-size: 15px;
+    font-weight: bold;
+    color: #8fdcff;
+    text-shadow: 0 2px 8px #000;
+    margin-bottom: 6px
+}
+
+.endBtns {
+    display: flex;
+    gap: 12px;
+    flex-wrap: wrap;
+    justify-content: center
+}
+
 .pill.low {
     border-color: #ff5964
 }
@@ -376,8 +408,17 @@ button.ghost {
         padding: 7px 20px
     }
 
-    .keys, .board, .tip {
+    .keys, .board, .tip, .pb {
         display: none
+    }
+
+    .endBtns {
+        gap: 6px
+    }
+
+    .endBtns button.ghost {
+        font-size: 12px;
+        padding: 8px 14px
     }
 
     .next {

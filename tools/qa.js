@@ -35,8 +35,8 @@ function loadGame(seed, storage) {
   };
   sandbox.window = sandbox; sandbox.globalThis = sandbox;
   vm.createContext(sandbox);
-  vm.runInContext(SRC + '\n;globalThis.__={S,step,draw,press,release,reset,toMenu,finish,' +
-    'world:()=>world,loadBoard,renderBoards};', sandbox);
+  vm.runInContext(SRC + '\n;globalThis.__={S,step,draw,press,release,reset,toMenu,finish,hud,' +
+    'world:()=>world,loadBoard,renderBoards,loadPB,runCode,shareText};', sandbox);
   return { g: sandbox.__, els, store, advance: ms => { clock += ms; } };
 }
 
@@ -51,7 +51,8 @@ function runBot(seed, strategy) {
   let phase = 0, decideT = 0, maxVx = 0, nan = false;
   const skill = { novice: { react: .3, skip: .25, pressVy: 140, relVy: -120, maxHold: 1.3 },
                   mid:    { react: .18, skip: .12, pressVy: 60,  relVy: -170, maxHold: 1.0 },
-                  expert: { react: .05, skip: 0,   pressVy: 20,  relVy: -260, maxHold: .95 } }[strategy];
+                  expert: { react: .05, skip: 0,   pressVy: 20,  relVy: -260, maxHold: .95 },
+                  'expert-late': { react: .14, skip: .05, pressVy: 40, relVy: -200, maxHold: 1.05 } }[strategy];
   for (let i = 0; i < 76 * 60 && S.mode === 'play'; i++) {
     const t = i * dt;
     if (strategy === 'none') { /* never touch */ }
@@ -64,6 +65,9 @@ function runBot(seed, strategy) {
       phase += dt;
       if (!S.holding && phase >= gap) { phase = 0; g.press(); }
       else if (S.holding && phase >= h) { phase = 0; g.release(); } }
+    else if (strategy === 'random') { // seeded coin-flip input: chaos probe
+      decideT -= dt;
+      if (decideT <= 0) { decideT = .15; if (rnd() < .5) S.holding ? g.release() : g.press(); } }
     else if (skill) {
       decideT -= dt;
       if (decideT <= 0) { decideT = skill.react;
@@ -86,7 +90,7 @@ function runBot(seed, strategy) {
 function playtest() {
   const seeds = [20261227, 1, 42, 777, 12345, 999, 31337, 2027];
   const strats = ['none', 'hold', 'tapspam0.08', 'tapspam0.12', 'tapspam0.2', 'rhythm0.9/0.5', 'rhythm0.7/0.35',
-    'rhythm1.2/0.7', 'novice', 'mid', 'expert'];
+    'rhythm1.2/0.7', 'novice', 'mid', 'expert', 'expert-late', 'random'];
   console.log('strategy        n  score min/med/max      rings med  dist med  maxVx  storms med');
   let fail = 0;
   for (const st of strats) {
@@ -99,7 +103,8 @@ function playtest() {
       String(med(rs.map(r => r.dist))).padStart(10),
       String(Math.max(...rs.map(r => r.maxVx))).padStart(6),
       String(med(rs.map(r => r.storms))).padStart(8));
-    for (const r of rs) if (r.nan || r.mode !== 'end') { fail++; console.log('  !! bad run', st, r); }
+    for (const r of rs) if (r.nan || r.mode !== 'end' || r.combo > 8 || r.score < 0 ||
+      r.maxVx > 860 || r.dist >= 80000) { fail++; console.log('  !! bad run', st, r); }
   }
   console.log(fail ? `PLAYTEST FAIL (${fail})` : 'PLAYTEST OK — all runs finish clean');
   return fail;
@@ -167,6 +172,33 @@ function soak() {
     g.reset(); g.S.score = 4100; g.S.rings = 5; g.S.stormsHit = 3; g.finish();
     ok('end screen next-rank + tip', /pts to STORM RIDER/.test(els.nextRank.textContent) &&
       els.tip.textContent.length > 10, ' ' + els.nextRank.textContent); }
+
+  // 6b) personal best + share text + run code; corrupted PB must not crash
+  { const { g, els, store } = loadGame(0);
+    g.reset(); g.S.score = 4100; g.S.rings = 5; g.finish();
+    const code1 = g.runCode(), pb1 = g.loadPB();
+    const share = g.shareText();
+    g.reset(); g.S.score = 2000; g.finish();
+    ok('PB persists, lower run does not overwrite, share+code well-formed',
+      pb1 === 4100 && g.loadPB() === 4100 && /^SKY-[0-9A-Z]{6}$/.test(code1) &&
+      g.runCode() !== code1 && /4,100 pts/.test(share) && share.includes(code1) &&
+      /Personal best/.test(els.pb.textContent), ' ' + share);
+    store['skyhook-pb-v1'] = '{"score":"<script>"}';
+    let threw = false; try { g.reset(); g.S.score = 10; g.finish(); } catch (e) { threw = true; }
+    ok('corrupted PB renders safely', !threw && g.loadPB() === 10); }
+
+  // 6c) combo decay bar tracks comboT (display only)
+  { const { g, els } = loadGame(0); g.reset();
+    g.S.combo = 4; g.S.comboT = 3; g.hud(true);
+    const half = els.comboBar.style.width;
+    g.S.combo = 1; g.hud(true);
+    ok('combo bar half at 3s, empty at x1', half === '50%' && els.comboBar.style.width === '0%'); }
+
+  // 6d) seed sweep: 40 courses, rhythm bot always finishes inside the world
+  { let bad = 0;
+    for (let s = 1; s <= 40; s++) { const r = runBot(s * 1013, 'rhythm0.7/0.35');
+      if (r.nan || r.mode !== 'end' || r.maxVx > 860 || r.dist >= 80000) bad++; }
+    ok('40-seed sweep clean', bad === 0, ` bad=${bad}`); }
 
   // 7) frame cost: step+draw at 60fps must stay well under 16.7ms
   { const { g } = loadGame(0); g.reset(); g.S.x = 20000;

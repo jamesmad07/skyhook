@@ -21,7 +21,9 @@
     <div id="hud" class="hidden">
         <div class="pill"><span>SCORE</span><b id="score">0</b></div>
         <div class="pill center" id="timePill"><span>TIME</span><b id="time">75</b></div>
-        <div class="pill"><span>COMBO</span><b id="combo">×1</b></div>
+        <div class="pill"><span>COMBO</span><b id="combo">×1</b>
+            <div class="comboBar"><i id="comboBar"></i></div>
+        </div>
     </div>
     <section id="menu" class="panel">
         <p class="kicker">CLOUD9 BOOTH · 75-SECOND RUN · ONE BUTTON</p>
@@ -41,12 +43,16 @@
         <p id="stats" class="tag"></p>
         <p id="nextRank" class="next"></p>
         <p id="tip" class="tip"></p>
+        <p id="pb" class="pb"></p>
         <form id="saveForm"><input id="initials" maxlength="3" placeholder="ABC" autocomplete="off"
                                    aria-label="Your initials">
             <button type="submit">SAVE TO BOARD</button>
         </form>
         <div id="endBoard"></div>
-        <button id="again" class="ghost">↻ &nbsp;NEXT PLAYER</button>
+        <div class="endBtns">
+            <button id="share" class="ghost">⧉ &nbsp;COPY RESULT</button>
+            <button id="again" class="ghost">↻ &nbsp;NEXT PLAYER</button>
+        </div>
     </section>
     <section id="boardOnly" class="panel hidden">
         <p class="kicker">LIVE BOOTH LEADERBOARD · OFFLINE</p>

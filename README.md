@@ -29,8 +29,12 @@ clouds, and put your initials on the offline booth leaderboard.
   bounce. End screen gives a rank title (First Flight → Cloud Hopper →
   Sky Runner → Storm Rider → Sky Legend) plus a rings/stars/best-combo
   breakdown, the points gap to the next rank, your position on the
-  booth board, and one coaching tip from that run's own stats — the
-  requeue hook. Anti-exploit by design: release boost scales with real
+  booth board, one coaching tip from that run's own stats, a personal
+  best for this machine, and a deterministic run code (checksum of the
+  run stats + course seed) with a one-click copyable result line — the
+  requeue hook. The combo pill carries a decay bar so the 6-second
+  ring-feeding window is readable at a glance, and ring tones climb a
+  pitch ladder with the combo. Anti-exploit by design: release boost scales with real
   swing time and re-grappling has a cooldown, so tap-spam earns nothing
   (bot-verified: ~1.5k, same as doing nothing).
 - **Accessible by shape, not just colour:** gold ring (thread it), star
@@ -70,16 +74,20 @@ off as real players).
 ## QA (reproducible)
 `node tools/qa.js all` drives the **real** `game.js` headlessly in Node
 (stub DOM, no dependencies):
-- **Playtest:** 11 bot strategies × 8 seeds — no-input, hold-forever,
-  tap-spam at three rates (exploit probe), three fixed rhythms, and
-  novice/mid/expert heuristics. Current medians: no-input 1,346 ·
-  hold 1,310 · tap-spam ≤1,727 · novice 1,932 · mid 3,601 · best rhythm
-  4,672 (max 7,052) · expert heuristic max 11,328 on a 12-ring run.
-  Sky Legend (8,000) is reachable but rare; every run finishes clean.
+- **Playtest:** 13 bot strategies × 8 seeds — no-input, hold-forever,
+  tap-spam at three rates (exploit probe), three fixed rhythms,
+  novice/mid/expert/expert-with-late-reactions heuristics, and a
+  seeded random-input chaos probe. Current medians: no-input 1,346 ·
+  hold 1,310 · tap-spam ≤1,727 · random 2,543 · novice 1,932 · mid
+  3,601 · expert-late 3,721 · best rhythm 4,672 (max 7,052) · expert
+  heuristic max 11,328 on a 12-ring run. Sky Legend (8,000) is
+  reachable but rare; every run finishes clean, inside the world,
+  combo ≤ ×8, speed capped.
 - **Soak:** 2-hour attract screen (asserted to really grapple and thread
   rings), 60 back-to-back full runs with clean reset assertions, 60 s
-  end-screen idle reset, corrupted-leaderboard boot, save-flow
-  sanitization, end-screen next-rank/tip, particle/float/trail caps,
+  end-screen idle reset, corrupted-leaderboard/PB boot, save-flow
+  sanitization, end-screen next-rank/tip/PB/share/run-code, combo-bar
+  tracking, a 40-seed course sweep, particle/float/trail caps,
   frame cost.
 
 This harness caught real defects before any human playtest: a world that

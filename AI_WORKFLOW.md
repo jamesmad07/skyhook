@@ -26,10 +26,11 @@ accounts, fees, or publishing.
    field, not in a vacuum.
 
 2. **Playtest by simulation, not vibes.** `tools/qa.js` drives the real
-   `game.js` in Node with a stub DOM: 11 bot strategies (no-input,
+   `game.js` in Node with a stub DOM: 13 bot strategies (no-input,
    hold-forever, tap-spam at three rates as an exploit probe, three
-   fixed rhythms, novice/mid/expert heuristics with reaction delay and
-   error rates) × 8 world seeds, plus a soak suite (2-hour attract
+   fixed rhythms, novice/mid/expert/expert-late heuristics with
+   reaction delay and error rates, a seeded random-input chaos probe)
+   × 8 world seeds, plus a soak suite (2-hour attract
    screen, 60 back-to-back runs, idle resets, corrupted storage,
    frame cost). It caught defects a human playtester would plausibly
    have missed, in two QA rounds:
@@ -77,6 +78,21 @@ accounts, fees, or publishing.
      joined Space/click/touch. Bot medians after the round are
      bit-identical to before it — the harness proves the polish did
      not move the balance.
+   - Round 4 (competitor re-check after the safe submission was in):
+     the field had gained non-aim entries with shareable result cards
+     (DRAFT DUEL), skill-card breakdowns (Skybreak), anti-cheat score
+     codes (CloudStrike Arcade) and decision-layer concepts (CALL IT,
+     CALL / CLUTCH on real GRID data). Closed the closable ones
+     without touching physics or scoring: combo decay bar on the HUD
+     pill, ring pitch ladder, personal best per machine, a
+     deterministic run code (checksum of run stats + course seed —
+     offline honesty, no server anti-cheat claimed) with a copyable
+     result line, Enter for next player, and two new QA bots
+     (expert-late, random chaos) plus a 40-seed sweep and
+     combo/speed/world invariants on every playtest run. The 11
+     original strategy medians stayed bit-identical; fresh desktop
+     (1280×720, incl. full-board end screen) and phone (390×844)
+     headless captures verified no overflow.
 
 4. **Honest probability reporting.** The owner is given a numeric win
    chance with its basis (field size, paid places, competitor polish),
