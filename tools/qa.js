@@ -6,7 +6,7 @@
 const fs = require('fs'), vm = require('vm'), path = require('path');
 const SRC = fs.readFileSync(path.join(__dirname, '..', 'game.js'), 'utf8');
 
-function loadGame(seed, storage) {
+function loadGame(seed, storage, query) {
   let clock = 1000000;
   const els = {};
   const ctxStub = new Proxy({}, { get: (t, k) => {
@@ -25,8 +25,13 @@ function loadGame(seed, storage) {
   const store = storage || {};
   const sandbox = {
     console, URLSearchParams, Math, JSON, performance: { now: () => clock },
-    location: { search: seed ? '?seed=' + seed : '' },
-    document: { getElementById: el, addEventListener() {}, hidden: false },
+    location: { search: query || (seed ? '?seed=' + seed : '') },
+    navigator: { wakeLock: { request: () => { sandbox.__wake = (sandbox.__wake || 0) + 1;
+      return Promise.resolve({}); } } },
+    document: { getElementById: el, addEventListener() {}, hidden: false,
+      body: el('__body'),
+      documentElement: { requestFullscreen: () => { sandbox.__fs = (sandbox.__fs || 0) + 1;
+        return Promise.resolve(); } } },
     matchMedia: () => ({ matches: false }),
     localStorage: { getItem: k => (k in store ? store[k] : null),
       setItem: (k, v) => { store[k] = String(v); },
@@ -37,8 +42,8 @@ function loadGame(seed, storage) {
   sandbox.window = sandbox; sandbox.globalThis = sandbox;
   vm.createContext(sandbox);
   vm.runInContext(SRC + '\n;globalThis.__={S,step,draw,press,release,reset,toMenu,finish,hud,' +
-    'world:()=>world,loadBoard,renderBoards,loadPB,runCode,shareText,clearBoothData,PRACTICE};', sandbox);
-  return { g: sandbox.__, els, store, advance: ms => { clock += ms; } };
+    'world:()=>world,loadBoard,renderBoards,loadPB,runCode,shareText,clearBoothData,PRACTICE,KIOSK,EVENT};', sandbox);
+  return { g: sandbox.__, els, store, sandbox, advance: ms => { clock += ms; } };
 }
 
 /* deterministic bot RNG */
@@ -230,6 +235,20 @@ function soak() {
     g.clearBoothData();
     ok('daily board filters yesterday, staff clear wipes board+PB', dailyOk &&
       g.loadBoard().length === 0 && g.loadPB() === 0 && g.S.mode === 'menu'); }
+
+  // 6h) kiosk mode + per-event board namespace isolation
+  { const store = { 'skyhook-board-v1': JSON.stringify([{ name: 'ALL', score: 9000, at: Date.now() }]) };
+    const { g, els, sandbox } = loadGame(0, store, '?kiosk=1&event=GDC Day1!');
+    g.press(); g.release(); // first press arms fullscreen + wake lock
+    const armed = sandbox.__fs === 1 && sandbox.__wake === 1 &&
+      els.__body.classList.contains('kiosk');
+    const isolated = g.KIOSK && g.EVENT === 'gdcday1' && g.loadBoard().length === 0;
+    g.reset(); g.S.score = 5000; g.finish();
+    els.initials.value = 'EVT'; els.saveForm.onsubmit({ preventDefault() {} });
+    const wroteOwn = !!store['skyhook-board-v1:gdcday1'] &&
+      JSON.parse(store['skyhook-board-v1'])[0].name === 'ALL'; // all-time board untouched
+    ok('kiosk arms fullscreen+wake-lock, event board isolated', armed && isolated && wroteOwn,
+      ` fs=${sandbox.__fs} wake=${sandbox.__wake} event=${g.EVENT}`); }
 
   // 7) frame cost: step+draw at 60fps must stay well under 16.7ms
   { const { g } = loadGame(0); g.reset(); g.S.x = 20000;

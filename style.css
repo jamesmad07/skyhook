@@ -11,6 +11,11 @@ html, body {
     overflow: hidden
 }
 
+/* booth kiosk (?kiosk=1): no cursor for the queue to chase */
+body.kiosk, body.kiosk * {
+    cursor: none !important
+}
+
 #stage {
     position: relative;
     width: min(100vw, 177.78vh);

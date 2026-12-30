@@ -11,6 +11,15 @@ const SHOT = params.get('shot'); // screenshot hooks must not write real PBs
    must never write to the booth leaderboard or the personal best —
    only the default course everyone in the queue plays counts */
 const PRACTICE = !!SHOT || COURSE_SEED !== DEFAULT_SEED;
+/* booth kiosk mode (?kiosk=1): fullscreen on first input, screen wake
+   lock, no cursor — the machine runs unattended all event day.
+   ?event=<name> namespaces board + PB per event (staff run the same
+   URL + &display=1 on the second monitor so both read one board);
+   the name is sanitized so it can never escape its storage key. */
+const KIOSK = params.get('kiosk') === '1';
+const EVENT = (params.get('event') || '').toLowerCase()
+    .replace(/[^a-z0-9-]/g, '').slice(0, 24);
+const KEY_SUFFIX = EVENT ? ':' + EVENT : '';
 let seed = COURSE_SEED;
 const rnd = () => {
     seed = (seed * 1103515245 + 12345) & 0x7fffffff;
@@ -234,8 +243,38 @@ function findAnchor() {
     return best
 }
 
+/* kiosk: keep the booth screen awake and fullscreen. Fullscreen needs
+   a user gesture, so it arms on the first press; every call is
+   best-effort — a browser without wake lock/fullscreen still plays. */
+let kioskArmed = false;
+function armKiosk() {
+    if (!KIOSK || kioskArmed) return;
+    kioskArmed = true;
+    try {
+        if (document.documentElement && document.documentElement.requestFullscreen &&
+            !document.fullscreenElement) {
+            const p = document.documentElement.requestFullscreen();
+            if (p && p.catch) p.catch(() => {
+            })
+        }
+    } catch (e) {
+    }
+    keepAwake()
+}
+
+function keepAwake() {
+    if (!KIOSK) return;
+    try {
+        if (typeof navigator !== 'undefined' && navigator.wakeLock)
+            navigator.wakeLock.request('screen').catch(() => {
+            })
+    } catch (e) {
+    }
+}
+
 function press() {
     S.lastInput = performance.now();
+    armKiosk();
     audio();
     if (S.mode === 'menu') reset(); // fall through: the starting press
     // is also the first grapple — holding from the menu must swing at
@@ -319,7 +358,7 @@ addEventListener('pointerup', release);
 addEventListener('pointercancel', release);
 addEventListener('blur', release);
 document.addEventListener('visibilitychange', () => {
-    if (document.hidden) release()
+    if (document.hidden) release(); else keepAwake() // wake locks drop when hidden
 });
 $('start').onclick = e => {
     e.currentTarget.blur();
@@ -332,7 +371,7 @@ $('again').onclick = e => {
 };
 
 /* ---------- leaderboard (local, offline) ---------- */
-const KEY = 'skyhook-board-v1';
+const KEY = 'skyhook-board-v1' + KEY_SUFFIX;
 /* sanitize on load: corrupted/foreign storage must never crash boot or
    inject markup into the board (QA soak caught a boot-killing crash) */
 const loadBoard = () => {
@@ -397,7 +436,7 @@ $('saveForm').onsubmit = e => {
 addEventListener('storage', renderBoards);
 
 /* ---------- personal best + shareable result (display/storage only) ---------- */
-const PB_KEY = 'skyhook-pb-v1';
+const PB_KEY = 'skyhook-pb-v1' + KEY_SUFFIX;
 const loadPB = () => {
     try {
         const v = JSON.parse(localStorage.getItem(PB_KEY));
@@ -988,6 +1027,7 @@ function draw() {
 }
 
 /* ---------- boot / screenshot hooks ---------- */
+if (KIOSK && document.body) document.body.classList.add('kiosk');
 if (params.get('display') === '1') {
     $('menu').classList.add('hidden');
     $('boardOnly').classList.remove('hidden')

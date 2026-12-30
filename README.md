@@ -25,6 +25,12 @@ clouds, and put your initials on the offline booth leaderboard.
   between event days with Ctrl+Shift+Backspace. Corrupted or foreign
   stored data is sanitized on load and can never crash the booth or
   inject markup.
+- **Booth kiosk mode:** open `?kiosk=1` on the booth machine — first
+  press goes fullscreen, a screen wake lock keeps the display awake
+  (re-acquired after tab switches), and the cursor disappears.
+  `?event=<name>` gives each event its own board + personal best
+  (run the second monitor as `?event=<name>&display=1` so both read
+  the same board); without it, the all-time board is used.
 - **Skill that transfers:** swing timing, release angle and trajectory
   reading — the same anticipation competitive players train, in a format
   that is *not* another aim trainer.
@@ -97,7 +103,8 @@ off as real players).
   end-screen idle reset, corrupted-leaderboard/PB boot, save-flow
   sanitization, end-screen next-rank/tip/PB/share/run-code, combo-bar
   tracking, a 40-seed course sweep, press-through start, practice-seed
-  board/PB integrity, daily-board filtering + staff clear,
+  board/PB integrity, daily-board filtering + staff clear, kiosk
+  fullscreen/wake-lock arming + per-event board isolation,
   particle/float/trail caps, frame cost.
 
 This harness caught real defects before any human playtest: a world that

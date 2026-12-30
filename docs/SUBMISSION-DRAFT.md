@@ -44,6 +44,9 @@ the anticipation competitive players train, in one button.
   grapple in one motion. ESC instant reset, 60 s idle return to menu,
   M to mute (persisted), Ctrl+Shift+Backspace staff board clear: built
   for a full day of booth traffic with zero staff babysitting.
+  `?kiosk=1` adds booth-machine mode (fullscreen on first press, screen
+  wake lock, hidden cursor) and `?event=<name>` namespaces the board +
+  personal best per event, so day-2 finals never inherit day-1 scores.
 
 ## How we built it
 Vanilla HTML/CSS/JS, zero dependencies, zero external assets: all art is
