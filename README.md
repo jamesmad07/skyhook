@@ -70,6 +70,7 @@ scroll/zoom interference mid-swing).
 | Release | Let go and fly (longer swing = bigger boost) |
 | ESC | Reset to attract screen for the next player |
 | M | Mute (persisted for booth staff) |
+| Ctrl+Shift+E | Booth staff: export leaderboard as CSV (prize announcement / backup) |
 | Ctrl+Shift+Backspace | Booth staff: clear leaderboard + personal best |
 
 Pressing and holding from the attract screen starts the run *and* the
@@ -103,7 +104,8 @@ off as real players).
   end-screen idle reset, corrupted-leaderboard/PB boot, save-flow
   sanitization, end-screen next-rank/tip/PB/share/run-code, combo-bar
   tracking, a 40-seed course sweep, press-through start, practice-seed
-  board/PB integrity, daily-board filtering + staff clear, kiosk
+  board/PB integrity, daily-board filtering + staff clear, staff CSV
+  export (sanitized, ranked), kiosk
   fullscreen/wake-lock arming + per-event board isolation,
   particle/float/trail caps, frame cost.
 

@@ -324,6 +324,12 @@ addEventListener('keydown', e => {
         e.preventDefault();
         clearBoothData()
     }
+    /* booth staff: export the board as CSV before wiping it — prize
+       announcement + backup if the booth browser profile is cleared */
+    if (e.code === 'KeyE' && e.ctrlKey && e.shiftKey) {
+        e.preventDefault();
+        exportBoard()
+    }
     if (e.code === 'KeyM') {
         muted = !muted;
         try {
@@ -445,6 +451,28 @@ const loadPB = () => {
         return 0
     }
 };
+/* staff CSV export of the current (per-event) board: rank, initials,
+   score, saved-at. Names/scores come from loadBoard(), already sanitized
+   to [A-Z0-9]/integers, so no field can break the CSV or inject a
+   spreadsheet formula. Legacy undated entries export an empty date. */
+function boardCSV() {
+    const rows = loadBoard().map((r, i) =>
+        `${i + 1},${r.name},${r.score},${r.at ? new Date(r.at).toISOString() : ''}`);
+    return ['rank,initials,score,saved_at', ...rows].join('\n') + '\n'
+}
+
+function exportBoard() {
+    try {
+        const day = new Date().toISOString().slice(0, 10);
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(new Blob([boardCSV()], {type: 'text/csv'}));
+        a.download = `skyhook-board${EVENT ? '-' + EVENT : ''}-${day}.csv`;
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(a.href), 1000)
+    } catch (e) {/* no download support: board stays on screen, nothing lost */
+    }
+}
+
 /* booth staff reset between event days: board + PB wiped, mute kept */
 function clearBoothData() {
     try {

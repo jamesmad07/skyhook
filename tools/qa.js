@@ -42,7 +42,7 @@ function loadGame(seed, storage, query) {
   sandbox.window = sandbox; sandbox.globalThis = sandbox;
   vm.createContext(sandbox);
   vm.runInContext(SRC + '\n;globalThis.__={S,step,draw,press,release,reset,toMenu,finish,hud,' +
-    'world:()=>world,loadBoard,renderBoards,loadPB,runCode,shareText,clearBoothData,PRACTICE,KIOSK,EVENT};', sandbox);
+    'world:()=>world,loadBoard,renderBoards,loadPB,runCode,shareText,clearBoothData,boardCSV,PRACTICE,KIOSK,EVENT};', sandbox);
   return { g: sandbox.__, els, store, sandbox, advance: ms => { clock += ms; } };
 }
 
@@ -249,6 +249,18 @@ function soak() {
       JSON.parse(store['skyhook-board-v1'])[0].name === 'ALL'; // all-time board untouched
     ok('kiosk arms fullscreen+wake-lock, event board isolated', armed && isolated && wroteOwn,
       ` fs=${sandbox.__fs} wake=${sandbox.__wake} event=${g.EVENT}`); }
+
+  // 6i) staff CSV export: header, rank order, ISO dates, legacy blank,
+  //     hostile stored names cannot break fields or inject formulas
+  { const now = Date.now();
+    const store = { 'skyhook-board-v1': JSON.stringify([
+        { name: '=cmd,"x', score: 9000, at: now }, { name: 'LEG', score: 7000 }]) };
+    const { g } = loadGame(0, store);
+    const lines = g.boardCSV().trimEnd().split('\n');
+    const csvOk = lines[0] === 'rank,initials,score,saved_at' &&
+      lines[1] === `1,CMD,9000,${new Date(now).toISOString()}` &&
+      lines[2] === '2,LEG,7000,' && lines.length === 3;
+    ok('staff CSV export sanitized + ranked', csvOk, ` ${lines[1]}`); }
 
   // 7) frame cost: step+draw at 60fps must stay well under 16.7ms
   { const { g } = loadGame(0); g.reset(); g.S.x = 20000;

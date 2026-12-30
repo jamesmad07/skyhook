@@ -42,7 +42,8 @@ the anticipation competitive players train, in one button.
   practice runs cannot write to the board or personal best.
 - Press-and-hold from the attract screen starts the run and the first
   grapple in one motion. ESC instant reset, 60 s idle return to menu,
-  M to mute (persisted), Ctrl+Shift+Backspace staff board clear: built
+  M to mute (persisted), Ctrl+Shift+E staff CSV board export for the
+  prize announcement, Ctrl+Shift+Backspace staff board clear: built
   for a full day of booth traffic with zero staff babysitting.
   `?kiosk=1` adds booth-machine mode (fullscreen on first press, screen
   wake lock, hidden cursor) and `?event=<name>` namespaces the board +
