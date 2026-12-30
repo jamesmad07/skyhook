@@ -94,6 +94,20 @@ accounts, fees, or publishing.
      (1280×720, incl. full-board end screen) and phone (390×844)
      headless captures verified no overflow.
 
+   - Round 5 (post-submission audit, 30 Dec): re-reading the booth
+     loop as a judge found integrity/first-seconds gaps competitors
+     had closed (daily boards, practice modes that cannot save):
+     pressing from the attract screen started the run but ate the
+     first grapple; `?shot=end` and alternate `?seed=` practice runs
+     could save to the real leaderboard/PB; the second-monitor board
+     claimed "TODAY AT THE BOOTH" but never reset daily; staff had no
+     way to clear the board between event days. All four closed
+     (press-through start, practice-run save guard, daily display
+     board with all-time menu/end boards, Ctrl+Shift+Backspace staff
+     clear) with three new soak assertions; the 13 strategy medians
+     stayed bit-identical, and the submission draft's stale bot count
+     and video placeholder were corrected against the live entry.
+
 4. **Honest probability reporting.** The owner is given a numeric win
    chance with its basis (field size, paid places, competitor polish),
    updated when evidence changes — including downward. The workflow

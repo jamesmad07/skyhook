@@ -179,6 +179,11 @@ button:active {
     box-shadow: 0 3px 0 #b97d00
 }
 
+button:focus-visible, input:focus-visible {
+    outline: 3px solid #fff;
+    outline-offset: 3px
+}
+
 button.ghost {
     background: #0b3d91;
     color: #fff;

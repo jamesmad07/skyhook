@@ -29,14 +29,15 @@ function loadGame(seed, storage) {
     document: { getElementById: el, addEventListener() {}, hidden: false },
     matchMedia: () => ({ matches: false }),
     localStorage: { getItem: k => (k in store ? store[k] : null),
-      setItem: (k, v) => { store[k] = String(v); } },
+      setItem: (k, v) => { store[k] = String(v); },
+      removeItem: k => { delete store[k]; } },
     addEventListener() {}, requestAnimationFrame() {},
     setTimeout: () => 0,
   };
   sandbox.window = sandbox; sandbox.globalThis = sandbox;
   vm.createContext(sandbox);
   vm.runInContext(SRC + '\n;globalThis.__={S,step,draw,press,release,reset,toMenu,finish,hud,' +
-    'world:()=>world,loadBoard,renderBoards,loadPB,runCode,shareText};', sandbox);
+    'world:()=>world,loadBoard,renderBoards,loadPB,runCode,shareText,clearBoothData,PRACTICE};', sandbox);
   return { g: sandbox.__, els, store, advance: ms => { clock += ms; } };
 }
 
@@ -199,6 +200,36 @@ function soak() {
     for (let s = 1; s <= 40; s++) { const r = runBot(s * 1013, 'rhythm0.7/0.35');
       if (r.nan || r.mode !== 'end' || r.maxVx > 860 || r.dist >= 80000) bad++; }
     ok('40-seed sweep clean', bad === 0, ` bad=${bad}`); }
+
+  // 6e) press-through start: holding from the menu grapples at once
+  { const { g } = loadGame(0);
+    g.press();
+    ok('menu press starts run AND first grapple', g.S.mode === 'play' && g.S.holding && !!g.S.hook,
+      ` mode=${g.S.mode} holding=${g.S.holding} hook=${!!g.S.hook}`);
+    g.release(); }
+
+  // 6f) practice integrity: alternate-seed run cannot save to board or PB
+  { const { g, els } = loadGame(42);
+    g.reset(); g.S.score = 9999; g.finish();
+    els.initials.value = 'HAX'; els.saveForm.onsubmit({ preventDefault() {} });
+    ok('practice seed cannot pollute board/PB', g.PRACTICE && g.loadBoard().length === 0 &&
+      g.loadPB() === 0 && /Practice/.test(els.nextRank.textContent),
+      ' ' + els.nextRank.textContent); }
+
+  // 6g) daily display board + staff clear
+  { const now = Date.now(), yday = now - 86400000;
+    const store = { 'skyhook-board-v1': JSON.stringify([
+        { name: 'OLD', score: 9000, at: yday }, { name: 'NEW', score: 8000, at: now },
+        { name: 'LEG', score: 7000 }]),
+      'skyhook-pb-v1': '{"score":8000}' };
+    const { g, els } = loadGame(0, store);
+    g.renderBoards();
+    const dailyOk = els.bigBoard.innerHTML.includes('NEW') &&
+      els.bigBoard.innerHTML.includes('LEG') && !els.bigBoard.innerHTML.includes('OLD') &&
+      els.menuBoard.innerHTML.includes('OLD'); // menu keeps all-time board
+    g.clearBoothData();
+    ok('daily board filters yesterday, staff clear wipes board+PB', dailyOk &&
+      g.loadBoard().length === 0 && g.loadPB() === 0 && g.S.mode === 'menu'); }
 
   // 7) frame cost: step+draw at 60fps must stay well under 16.7ms
   { const { g } = loadGame(0); g.reset(); g.S.x = 20000;

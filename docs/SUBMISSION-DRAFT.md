@@ -1,6 +1,6 @@
 # Devpost submission draft — SKYHOOK (Category 3)
 
-Copy-paste ready. Only bracket left: YouTube URL after upload.
+Copy-paste ready. Demo video is live (link below); no brackets left.
 Every claim below is literally true and reproducible from the repo.
 Category to select at submit: **Category 3 (Event Mini Game)**.
 Gallery order: `docs/shot-menu.png` (thumbnail — title + attract rope),
@@ -32,11 +32,18 @@ the anticipation competitive players train, in one button.
 - 75-second runs end on a rank screen (First Flight → Sky Legend) with a
   rings/stars/best-combo breakdown, the points gap to the next rank,
   your position on the booth board, one coaching tip from that run's
-  stats, and arcade-initials entry.
+  stats, a personal best for the machine, a deterministic run code with
+  a one-click copyable result line, and arcade-initials entry. The combo
+  pill carries a decay bar and ring tones climb a pitch ladder with the
+  combo, so the score system is readable at a glance.
 - Offline top-10 leaderboard in localStorage; `?display=1` turns a second
-  monitor into a live booth board that updates on every save.
-- ESC instant reset, 60 s idle return to menu, M to mute (persisted):
-  built for a full day of booth traffic with zero staff babysitting.
+  monitor into a live daily booth board (today's runs only — a fresh
+  race every event day) that updates on every save. Alternate-seed
+  practice runs cannot write to the board or personal best.
+- Press-and-hold from the attract screen starts the run and the first
+  grapple in one motion. ESC instant reset, 60 s idle return to menu,
+  M to mute (persisted), Ctrl+Shift+Backspace staff board clear: built
+  for a full day of booth traffic with zero staff babysitting.
 
 ## How we built it
 Vanilla HTML/CSS/JS, zero dependencies, zero external assets: all art is
@@ -50,8 +57,9 @@ WebStorm 2026.3.2: committed `.idea/` settings, code inspections run
 and the formatter applied over all sources with QA re-verified after.
 Balance and stability are bot-verified: `node tools/qa.js all` drives
 the real game headlessly with
-11 bot strategies × 8 seeds plus a soak suite (2-hour attract, 60
-back-to-back runs, corrupted-leaderboard boot). That harness found and
+13 bot strategies × 8 seeds plus a soak suite (2-hour attract, 60
+back-to-back runs, corrupted-leaderboard boot, practice-seed board
+integrity, daily-board filtering). That harness found and
 killed a tap-spam score exploit, combo snowballing, and a boot crash
 before any human playtest. Full story in AI_WORKFLOW.md.
 
@@ -68,8 +76,8 @@ player — in a single static folder, with reproducible QA evidence in the
 repo and a second-monitor leaderboard mode for event staff.
 
 ## What's next
-Human playtest tuning at a real booth, optional daily-seed mode, and a
-hardcore no-hint variant for finals queues.
+Human playtest tuning at a real booth and a hardcore no-hint variant
+for finals queues.
 
 ## Methodology write-up (separate Devpost field)
 Problem: a booth game must teach itself to a stranger in seconds, end
@@ -82,9 +90,10 @@ build: one button (Space/↑/W/click/touch/gamepad), 75-second runs,
 zero dependencies/assets, deterministic seeded course so every player
 in the queue faces the same sky and the board stays fair. (3)
 Playtest by simulation: `node tools/qa.js all` runs the real game
-headlessly — 11 bot strategies × 8 seeds (including tap-spam exploit
-probes) plus soak (2-hour attract demo, 60 back-to-back runs,
-corrupted-leaderboard boot). It caught and killed a tap-spam exploit
+headlessly — 13 bot strategies × 8 seeds (including tap-spam exploit
+probes and a random-input chaos probe) plus soak (2-hour attract demo,
+60 back-to-back runs, corrupted-leaderboard boot, practice-seed board
+integrity). It caught and killed a tap-spam exploit
 (median 8,741 → ≤1,727), combo snowballing (27,637 → max 11,328) and
 a boot crash; final medians: no-input 1,346, mid 3,601, best rhythm
 4,672, Sky Legend (8,000) rare but reachable. (4) Screenshot-driven
@@ -104,7 +113,7 @@ JavaScript, HTML5 Canvas, WebAudio, WebStorm 2026.3.2
 ## Links
 - Working project: https://jamesmad07.github.io/skyhook/
 - Repository: https://github.com/jamesmad07/skyhook
-- Demo video (≤3 min): [YouTube URL]
+- Demo video (≤3 min): https://youtu.be/NB3EK1XVZpI
 
 ## Tooling explanation (JetBrains)
 WebStorm 2026.3.2 (build WS-263.9005.87) on the anonymous 30-day

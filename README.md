@@ -16,10 +16,15 @@ clouds, and put your initials on the offline booth leaderboard.
   untouched end screen returns to the attract screen after 60 s, and every
   reset is verified clean by the soak test below.
 - **Offline leaderboard:** top-10 with arcade initials in `localStorage`.
-  Open `index.html?display=1` on a second monitor for a live board that
-  updates the moment a score is saved — no Wi-Fi, no accounts, no server.
-  Corrupted or foreign stored data is sanitized on load and can never
-  crash the booth or inject markup.
+  Open `index.html?display=1` on a second monitor for a live **daily**
+  board (today's runs only, so every event day starts a fresh race; the
+  menu/end screens keep the all-time board) that updates the moment a
+  score is saved — no Wi-Fi, no accounts, no server. Alternate-seed
+  practice runs (`?seed=N`) and screenshot hooks can never write to the
+  board or the personal best, and booth staff can wipe board + PB
+  between event days with Ctrl+Shift+Backspace. Corrupted or foreign
+  stored data is sanitized on load and can never crash the booth or
+  inject markup.
 - **Skill that transfers:** swing timing, release angle and trajectory
   reading — the same anticipation competitive players train, in a format
   that is *not* another aim trainer.
@@ -59,6 +64,10 @@ scroll/zoom interference mid-swing).
 | Release | Let go and fly (longer swing = bigger boost) |
 | ESC | Reset to attract screen for the next player |
 | M | Mute (persisted for booth staff) |
+| Ctrl+Shift+Backspace | Booth staff: clear leaderboard + personal best |
+
+Pressing and holding from the attract screen starts the run *and* the
+first grapple in one motion — no release-and-repress in the first seconds.
 
 ## Tech
 Vanilla HTML/CSS/JS (single `game.js`, no build step), canvas rendering
@@ -87,8 +96,9 @@ off as real players).
   rings), 60 back-to-back full runs with clean reset assertions, 60 s
   end-screen idle reset, corrupted-leaderboard/PB boot, save-flow
   sanitization, end-screen next-rank/tip/PB/share/run-code, combo-bar
-  tracking, a 40-seed course sweep, particle/float/trail caps,
-  frame cost.
+  tracking, a 40-seed course sweep, press-through start, practice-seed
+  board/PB integrity, daily-board filtering + staff clear,
+  particle/float/trail caps, frame cost.
 
 This harness caught real defects before any human playtest: a world that
 ended before good runs did, unbounded swing speed, a hold-forever

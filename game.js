@@ -4,8 +4,13 @@ const cv = document.getElementById('game'), ctx = cv.getContext('2d');
 const W = 1280, H = 720, TAU = Math.PI * 2;
 const $ = id => document.getElementById(id);
 const params = new URLSearchParams(location.search);
-const COURSE_SEED = +(params.get('seed') || 20261227);
+const DEFAULT_SEED = 20261227;
+const COURSE_SEED = +(params.get('seed') || DEFAULT_SEED);
 const SHOT = params.get('shot'); // screenshot hooks must not write real PBs
+/* board integrity: screenshot hooks and alternate-seed practice courses
+   must never write to the booth leaderboard or the personal best —
+   only the default course everyone in the queue plays counts */
+const PRACTICE = !!SHOT || COURSE_SEED !== DEFAULT_SEED;
 let seed = COURSE_SEED;
 const rnd = () => {
     seed = (seed * 1103515245 + 12345) & 0x7fffffff;
@@ -232,10 +237,9 @@ function findAnchor() {
 function press() {
     S.lastInput = performance.now();
     audio();
-    if (S.mode === 'menu') {
-        reset();
-        return
-    }
+    if (S.mode === 'menu') reset(); // fall through: the starting press
+    // is also the first grapple — holding from the menu must swing at
+    // once, not demand a release + second press in the first seconds
     if (S.mode !== 'play' || S.holding) return;
     S.holding = true;
     if (S.cool > 0) return; // re-grapple cooldown: tap-spam must not farm boosts
@@ -275,6 +279,12 @@ addEventListener('keydown', e => {
     if (e.code === 'Enter' && S.mode === 'menu') reset();
     if (e.code === 'Enter' && S.mode === 'end') toMenu(); // next player, no mouse hunt
     if (e.code === 'Escape') toMenu();
+    /* booth staff: wipe board + PB between event days (deliberate chord,
+       a player mashing one button can never trigger it) */
+    if (e.code === 'Backspace' && e.ctrlKey && e.shiftKey) {
+        e.preventDefault();
+        clearBoothData()
+    }
     if (e.code === 'KeyM') {
         muted = !muted;
         try {
@@ -331,7 +341,8 @@ const loadBoard = () => {
         if (!Array.isArray(raw)) return [];
         return raw.filter(r => r && isFinite(r.score)).map(r => ({
             name: String(r.name || 'YOU').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 3) || 'YOU',
-            score: Math.max(0, Math.floor(r.score))
+            score: Math.max(0, Math.floor(r.score)),
+            at: isFinite(r.at) && r.at > 0 ? r.at : 0 // 0 = legacy undated entry
         })).sort((a, b) => b.score - a.score).slice(0, 25);
     } catch (e) {
         return []
@@ -348,13 +359,24 @@ function renderBoards() {
     const b = loadBoard();
     $('menuBoard').innerHTML = boardHTML(b.slice(0, 5), '🏆 BOOTH LEADERBOARD — TOP 5');
     $('endBoard').innerHTML = boardHTML(b, '🏆 BOOTH LEADERBOARD');
-    $('bigBoard').innerHTML = boardHTML(b, 'TODAY AT THE BOOTH')
+    /* second-monitor board is the daily board its title claims: only
+       runs saved today (local date) — a fresh race every event day,
+       while menu/end keep the all-time board. Legacy undated entries
+       (saved before timestamps were kept) still show. */
+    const today = new Date().toDateString();
+    const daily = b.filter(r => !r.at || new Date(r.at).toDateString() === today);
+    $('bigBoard').innerHTML = boardHTML(daily, 'TODAY AT THE BOOTH')
 }
 
 $('saveForm').onsubmit = e => {
     e.preventDefault();
     if (S.saved) return;
     S.saved = true;
+    if (PRACTICE) { // screenshot hook / alternate seed: never pollute the board
+        $('nextRank').textContent = 'Practice run (alternate course) — not saved to the booth board.';
+        $('again').focus();
+        return
+    }
     const name = ($('initials').value || 'YOU').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 3) || 'YOU';
     const b = loadBoard();
     b.push({name, score: Math.floor(S.score), at: Date.now()});
@@ -384,6 +406,17 @@ const loadPB = () => {
         return 0
     }
 };
+/* booth staff reset between event days: board + PB wiped, mute kept */
+function clearBoothData() {
+    try {
+        localStorage.removeItem(KEY);
+        localStorage.removeItem(PB_KEY)
+    } catch (e) {/* private mode: nothing persisted to clear */
+    }
+    renderBoards();
+    toMenu()
+}
+
 /* deterministic checksum of the run + course seed: booth staff can tell a
    photographed result card from an edited one (offline, no server claim) */
 function runCode() {
@@ -644,8 +677,9 @@ function finish() {
     const pos = board.filter(r => r.score > sc).length + 1;
     const gap = ri > 0 ? `${(RANKS[ri - 1][0] - sc).toLocaleString()} pts to ${RANKS[ri - 1][1].replace(/^[^A-Z]+/, '')}`
         : 'Top rank — defend the board!';
-    const place = pos <= 10 ? `That is #${pos} on the booth board — save it!`
-        : `${(board[9].score - sc + 1).toLocaleString()} pts short of the board.`;
+    const place = PRACTICE ? 'Practice course — board scores count on the default sky.'
+        : pos <= 10 ? `That is #${pos} on the booth board — save it!`
+            : `${(board[9].score - sc + 1).toLocaleString()} pts short of the board.`;
     $('nextRank').textContent = `${gap} · ${place}`;
     /* one coaching tip from this run's own stats */
     $('tip').textContent = '💡 ' + (S.stormsHit >= 3
@@ -654,9 +688,9 @@ function finish() {
             : S.bestCombo <= 2 ? 'Thread rings back-to-back: a ×8 combo pays 825 a ring.'
                 : S.stars < 10 ? 'Stars pay 10 + 5×combo — grab them while your combo is high.'
                     : 'Legend pace: keep the combo fed — it decays after 6 s without a ring.');
-    /* personal best on this machine + run code; screenshot hooks never persist */
-    const pb = loadPB(), isPB = sc > pb;
-    if (isPB && !SHOT) try {
+    /* personal best on this machine + run code; practice runs never persist */
+    const pb = loadPB(), isPB = sc > pb && !PRACTICE;
+    if (isPB) try {
         localStorage.setItem(PB_KEY, JSON.stringify({score: sc, at: Date.now()}))
     } catch (e) {/* private mode: PB is session-only */
     }
